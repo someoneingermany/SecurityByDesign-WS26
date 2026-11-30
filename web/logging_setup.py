@@ -43,7 +43,14 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level)
-    # Uvicorns eigene Access-Logs abschalten. Requests loggen wir selbst und
+    # Uvicorn hängt eigene Handler an seine Logger (Klartext nach STDERR).
+    # Die entfernen wir und reichen die Meldungen an den Root-Logger weiter,
+    # damit Start, Shutdown und Tracebacks ebenfalls als JSON auf STDOUT landen.
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True
+    # Uvicorns Access-Logs ganz abschalten. Requests loggen wir selbst und
     # strukturiert, doppelte Zeilen in zwei Formaten wären nur Rauschen.
     logging.getLogger("uvicorn.access").handlers.clear()
     logging.getLogger("uvicorn.access").propagate = False
