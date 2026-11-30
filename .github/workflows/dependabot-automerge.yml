@@ -1,0 +1,36 @@
+name: Dependabot Auto-Merge
+
+# Feld 3 (Updates): Patch- und Minor-Updates von Dependabot werden automatisch
+# gemergt, sobald die Pflicht-Checks der Branch Protection grün sind
+# (test-and-analyze, image-smoke-test, secret-scanning). Major-Updates bleiben
+# offen und brauchen einen Blick in die Release Notes.
+#
+# Der Workflow mergt nicht selbst. Er schaltet am PR nur GitHubs Auto-Merge ein,
+# das Warten auf die Checks übernimmt GitHub. Ohne grüne CI passiert nichts.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    # Nur PRs, die Dependabot selbst geöffnet hat.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # Auto-Merge einschalten
+      pull-requests: write
+    steps:
+      - name: Art des Updates bestimmen
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Auto-Merge für Patch- und Minor-Updates einschalten
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          steps.meta.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -4,17 +4,16 @@
 # Jeder PR durchläuft automatisch die CI (Tests, SAST, Schwachstellen-Scan,
 # Image-Build mit Smoke-Test). Umgang mit den PRs: docs/supply-chain.md, Abschnitt 4.
 #
-# Abweichung vom Standard: zwei pip-Einträge, weil die Lock-Dateien an zwei
-# Orten liegen (Laufzeit im Root, Entwicklung in web/).
+# Abweichung vom Standard: nur EIN pip-Eintrag, und zwar für /web, obwohl die
+# Laufzeit-Lock-Datei im Root liegt. web/requirements-dev.in bindet die
+# Laufzeit-Abhängigkeiten über "-r ../requirements.in" ein. Dependabot hebt von
+# /web aus deshalb beide Lock-Dateien gemeinsam an (so geschehen bei fastapi,
+# PR #11). Ein zweiter Eintrag für "/" lief fehl und erzeugte einen PR, der nur
+# requirements.txt anhob und damit der Dev-Lock-Datei widersprach (PR #10).
 version: 2
 updates:
-  # Laufzeit-Abhängigkeiten: requirements.in → requirements.txt (pip-compile, mit Hashes)
-  - package-ecosystem: "pip"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-
-  # Entwicklungs-Werkzeuge: web/requirements-dev.in → web/requirements-dev.txt
+  # Laufzeit- und Entwicklungs-Abhängigkeiten, beide Lock-Dateien mit Hashes:
+  # requirements.in → requirements.txt, web/requirements-dev.in → web/requirements-dev.txt
   - package-ecosystem: "pip"
     directory: "/web"
     schedule:
