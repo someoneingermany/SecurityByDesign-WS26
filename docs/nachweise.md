@@ -36,8 +36,8 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 - **Dateien:** `Dockerfile`, `build.sh`, [docs/building.md](building.md)
 - **Prüfen:** `./build.sh --smoke` endet mit `OK`
 
-**Zusatz, nicht als Vertiefung gewertet:** Ein Merge nach `main` veröffentlicht das Image nach GHCR
-(`.github/workflows/build-deploy.yml`).
+**Zusatz, nicht als Vertiefung gewertet:** Die CI baut und startet das Image bei jedem Pull Request (Job `image-smoke-test`, ohne Push). Nach GHCR kommt es erst durch einen Merge nach `main` und nur nach erfolgreicher CI
+(`.github/workflows/build-deploy.yml`, `needs: ci`).
 
 ---
 
@@ -51,14 +51,14 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 
 **Kriterium 2: Sichere Defaults + Fehlerbehandlung**
 
-- **Umsetzung:** kein Standardpasswort, Tokens laufen immer ab, 404 statt 403 bei fremden Notizen, `/health` liefert 503 statt Stacktrace, unerwartete Fehler werden als `http.error` geloggt.
-- **Dateien:** `web/app.py` (`init_db`, `load_note`, `health`, `access_log`)
-- **Prüfen:** `pytest`
+- **Umsetzung:** kein Standardpasswort, ein `ADMIN_PASSWORD` unter 12 Zeichen bricht den Start ab, Tokens laufen immer ab, 404 statt 403 bei fremden Notizen, `/health` liefert 503 statt Stacktrace (fehlendes Schema und nicht erreichbare DB), unerwartete Fehler werden als `http.error` geloggt.
+- **Dateien:** `web/app.py` (`admin_password_from_env`, `init_db`, `load_note`, `health`, `access_log`)
+- **Prüfen:** `pytest` (Tests `test_health_503_*`, `test_start_bricht_bei_unzulaessigem_admin_passwort_ab`), oder von Hand: `cd web && ADMIN_PASSWORD=a uvicorn app:app` endet mit Exit-Code 3
 
 **Kriterium 3: SAST + Secret Scanning, automatisiert**
 
 - **Umsetzung:** bandit und gitleaks laufen bei jedem Push und Pull Request.
-- **Dateien:** `.github/workflows/ci.yml`, `.gitleaks.toml`
+- **Dateien:** `.github/workflows/ci.yml`, `.gitleaks.toml`, `.gitleaksignore`
 - **Prüfen:** Workflow „CI“ im Tab *Actions*
 
 **Zusätzlich für die Vertiefung**
@@ -90,8 +90,8 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 
 **Kriterium 4: Automatische Updates, auch auf Knopfdruck**
 
-- **Umsetzung:** Dependabot für pip, Docker und GitHub Actions.
-- **Dateien:** `.github/dependabot.yml`
+- **Umsetzung:** Dependabot für pip, Docker und GitHub Actions. Jeder PR durchläuft die CI samt Image-Build und Smoke-Test. Versionssprünge des Python-Images nimmt eine `ignore`-Regel aus, die Begründung steht in der Datei.
+- **Dateien:** `.github/dependabot.yml`, `.github/workflows/ci.yml` (Job `image-smoke-test`)
 - **Prüfen:** Tab *Pull requests*, Autor `dependabot`
 
 **Zusätzlich für die Vertiefung**
@@ -104,13 +104,13 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 
 **Kriterium 1: Strukturierte Logs**
 
-- **Umsetzung:** jede Logzeile als JSON nach STDOUT, nie Request-Bodies oder Tokens.
+- **Umsetzung:** jede Logzeile als JSON nach STDOUT, auch uvicorns eigene Meldungen und das Bootstrap-Passwort. Nie Request-Bodies oder Tokens.
 - **Dateien:** `web/logging_setup.py`, `web/app.py` (`access_log`)
-- **Prüfen:** `docker logs <container>`
+- **Prüfen:** `docker logs <container> 2>/dev/null | jq .` läuft ohne Parserfehler, `docker logs <container> 2>&1 >/dev/null` bleibt leer
 
 **Kriterium 2: Health Check**
 
-- **Umsetzung:** `/health` prüft die Datenbank (200 oder 503), das Dockerfile nutzt den Endpunkt als `HEALTHCHECK`.
+- **Umsetzung:** `/health` prüft die Datenbank (200, oder 503 bei fehlendem Schema oder nicht erreichbarer DB), das Dockerfile nutzt den Endpunkt als `HEALTHCHECK`.
 - **Dateien:** `web/app.py` (`health`), `Dockerfile`
 - **Prüfen:** `docker ps` zeigt `(healthy)`
 
@@ -120,7 +120,7 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 
 **Kriterium 1: Automatisierte Tests, die bei fehlerhaften Änderungen scheitern**
 
-- **Umsetzung:** 11 pytest-Tests laufen in der CI. Ein Skript baut 6 typische Sicherheitsfehler ein und zeigt, dass jeweils ein Test scheitert.
+- **Umsetzung:** 18 pytest-Tests laufen in der CI. Ein Skript baut 6 typische Sicherheitsfehler ein und zeigt, dass jeweils ein Test scheitert.
 - **Dateien:** `web/testapi.py`, `scripts/mutation_demo.py`, [docs/testing.md](testing.md)
 - **Prüfen:** `pytest` und `python scripts/mutation_demo.py`
 
