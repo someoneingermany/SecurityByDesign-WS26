@@ -34,7 +34,7 @@ docker run --rm -v "$PWD":/w -w /w python:3.12-slim sh -c "pip install -q pip-to
 
 **Werkzeug:** Syft über `anchore/sbom-action`, Format CycloneDX JSON (Folie 161–163).
 
-**Wo:** `.github/workflows/build-deploy.yml`, Schritt „SBOM des veröffentlichten Images erzeugen“. Er läuft bei jedem Push nach `main`, direkt nach dem Push des Images.
+**Wo:** `.github/workflows/build-deploy.yml`, Schritt „SBOM des veröffentlichten Images erzeugen“. Er läuft bei jedem Push nach `main`, direkt nach dem Push des Images und damit erst nach erfolgreicher CI.
 
 Die SBOM entsteht aus dem fertigen Image. Sie enthält deshalb auch die Debian-Pakete des Basis-Images, nicht nur die Python-Pakete.
 
@@ -68,6 +68,15 @@ pip-audit --strict --require-hashes --disable-pip -r requirements.txt   # erwart
 
 **Abweichung vom Standard:** zwei `pip`-Einträge, weil die Lock-Dateien an zwei Orten liegen.
 
+**Was ein Update-PR durchläuft:** Tests, mypy, bandit, pip-audit, gitleaks und den Job `image-smoke-test`, der das Image mit `./build.sh --smoke` baut und startet. Wichtig ist das vor allem bei Updates des Basis-Images. Die übrigen Jobs testen mit dem Python aus `setup-python` und würden ein kaputtes Dockerfile nicht bemerken.
+
+**Umgang mit den PRs:**
+- Patch- und Minor-Updates sowie neue Digests werden gemergt, sobald die CI grün ist.
+- Major-Updates von Actions werden nach einem Blick in die Release Notes gemergt (geänderte Eingaben, neue Node-Version).
+- Versionssprünge des Python-Images (etwa 3.12 → 3.15) lehnen wir per `ignore`-Regel ab. Die Python-Version steht an drei Stellen, die zusammenpassen müssen: im `Dockerfile`, in `ci.yml` (`python-version`) und in den Lock-Dateien, die `pip-compile` unter 3.12 erzeugt hat. Den Wechsel machen wir von Hand in einem gemeinsamen PR.
+
+**Veröffentlichung nur nach CI:** `build-deploy.yml` ruft `ci.yml` als Job auf, `build-and-push` hängt per `needs` dahinter. Ein Update, das die CI bricht, erreicht GHCR nicht.
+
 **On-demand auslösen:** *Insights → Dependency graph → Dependabot* → *Check for updates*. Zusätzlich in *Settings → Code security* die *Dependabot security updates* aktivieren.
 
-**Nachweis:** Tab *Pull requests*, Autor `dependabot`. Jeder dieser PRs durchläuft automatisch die CI.
+**Nachweis:** Tab *Pull requests*, Autor `dependabot`.

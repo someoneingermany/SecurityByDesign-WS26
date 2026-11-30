@@ -1,7 +1,8 @@
 # Dependabot: automatische Update-Pull-Requests (Feld 3, Kriterium 4).
 # Läuft wöchentlich und auf Knopfdruck (on-demand):
 #   Repo → Insights → Dependency graph → Dependabot → "Check for updates"
-# Jeder PR durchläuft automatisch die CI (Tests, SAST, Schwachstellen-Scan).
+# Jeder PR durchläuft automatisch die CI (Tests, SAST, Schwachstellen-Scan,
+# Image-Build mit Smoke-Test). Umgang mit den PRs: docs/supply-chain.md, Abschnitt 4.
 #
 # Abweichung vom Standard: zwei pip-Einträge, weil die Lock-Dateien an zwei
 # Orten liegen (Laufzeit im Root, Entwicklung in web/).
@@ -24,6 +25,15 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Begründete Ablehnung: Ein Sprung der Python-Version (3.12 → 3.x) kommt
+      # nicht per Dependabot. Er betrifft drei Stellen, die zusammenpassen
+      # müssen: das Basis-Image, python-version in ci.yml und die mit
+      # pip-compile unter 3.12 erzeugten Lock-Dateien. Den Wechsel machen wir
+      # von Hand in einem PR. Patch-Versionen und neue Digests für 3.12-slim
+      # kommen weiterhin automatisch.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # GitHub Actions: aktualisiert die Commit-SHA-Pins samt Versionskommentar
   - package-ecosystem: "github-actions"
