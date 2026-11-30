@@ -54,9 +54,9 @@ flowchart LR
 
 ## Sichere Defaults und Fehlerbehandlung
 
-- **Admin-Passwort:** Ein Standardpasswort gibt es nicht. Fehlt `ADMIN_PASSWORD`, erzeugt die App ein Zufallspasswort.
+- **Admin-Passwort:** Ein Standardpasswort gibt es nicht. Fehlt `ADMIN_PASSWORD`, erzeugt die App ein Zufallspasswort. Für ein gesetztes `ADMIN_PASSWORD` gelten dieselben Grenzen wie für neue Benutzer, also 12 bis 128 Zeichen. Liegt es außerhalb, bricht `admin_password_from_env` den Start mit `ConfigError` ab, noch bevor die Datenbank angelegt wird (Fail Fast). Im Log steht dabei nur die Länge, nie der Wert.
 - **Token-Laufzeit:** Tokens laufen immer ab. Login-Tokens gelten 8 Stunden, selbst erstellte Tokens höchstens `MAX_TOKEN_DAYS` = 90 Tage.
 - **Rechte:** Ein Token kann nie mehr Rechte haben als die aktuelle Rolle. Eine Herabstufung wirkt sofort.
 - **Fehlerantworten:** Sie verraten keine Interna, etwa 404 statt 403 bei fremden Notizen oder eine einheitliche Login-Fehlermeldung.
-- **Health-Check:** `/health` fängt `sqlite3.Error` explizit ab und liefert **503** statt eines Stacktraces.
+- **Health-Check:** `/health` öffnet die Datenbankverbindung selbst, fängt `sqlite3.Error` explizit ab und liefert **503** statt eines Stacktraces. Das gilt für ein fehlendes Schema ebenso wie für eine nicht erreichbare Datenbank, bei der schon `connect()` scheitert. Alle anderen Endpunkte beziehen die Verbindung über `get_db`. Ist die Datenbank nicht erreichbar, antworten sie mit einem generischen 500 ohne Details, der Traceback steht nur im Log.
 - **Unerwartete DB-Zustände:** Fehlt etwa `lastrowid`, antwortet die API ausdrücklich mit 500, statt `None` weiterzureichen.

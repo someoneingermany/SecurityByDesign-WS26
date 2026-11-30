@@ -28,6 +28,9 @@ from logging_setup import RequestTimer, configure_logging, log_event
 DB_PATH = os.environ.get("NOTES_DB", "notes.db")
 LOGIN_TOKEN_HOURS = 8   # Gültigkeit der Tokens aus /auth/login
 MAX_TOKEN_DAYS = 90     # Höchstlaufzeit selbst erstellter API-Tokens
+# Gilt für neue Benutzer (UserCreate) genauso wie für ADMIN_PASSWORD beim Start.
+MIN_PASSWORD_LENGTH = 12
+MAX_PASSWORD_LENGTH = 128
 # Kein Passwort, nur ein Präfix zur Token-Erkennung (bandit-Fehlalarm B105)
 TOKEN_PREFIX = "nt_"  # nosec B105
 
@@ -168,19 +171,48 @@ def get_db() -> Iterator[sqlite3.Connection]:
         conn.close()  # nicht committete Änderungen werden verworfen
 
 
+class ConfigError(RuntimeError):
+    """Ungültige Konfiguration. Die App startet damit nicht."""
+
+
+def admin_password_from_env() -> str | None:
+    """Liest ADMIN_PASSWORD und bricht den Start ab, wenn es zu schwach ist (Fail Fast).
+
+    Für das Bootstrap-Konto gelten dieselben Grenzen wie für jeden anderen
+    Benutzer. Ein zu kurzes Passwort stillschweigend zu akzeptieren wäre ein
+    unsicherer Default, ein zu langes könnte sich nie anmelden (LoginIn)."""
+    password = os.environ.get("ADMIN_PASSWORD")
+    if not password:
+        return None
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        # Nur die Länge loggen, nie den Wert.
+        log_event("config.invalid", level=logging.CRITICAL, setting="ADMIN_PASSWORD",
+                  length=len(password), min_length=MIN_PASSWORD_LENGTH,
+                  max_length=MAX_PASSWORD_LENGTH)
+        raise ConfigError(
+            f"ADMIN_PASSWORD muss {MIN_PASSWORD_LENGTH} bis {MAX_PASSWORD_LENGTH} Zeichen lang sein"
+        )
+    return password
+
+
 def init_db() -> None:
+    env_password = admin_password_from_env()
     conn = connect()
     try:
         conn.executescript(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
-            password = os.environ.get("ADMIN_PASSWORD") or secrets.token_urlsafe(16)
+            password = env_password or secrets.token_urlsafe(16)
             conn.execute(
                 "INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, 'admin', ?)",
                 ("admin", hash_password(password), iso(now())),
             )
             write_audit(conn, None, "user.bootstrap", "user:admin", None)
-            if not os.environ.get("ADMIN_PASSWORD"):
-                print(f"[bootstrap] Konto 'admin' angelegt, Passwort: {password}")
+            if env_password is None:
+                # Einzige Stelle, an der ein Geheimnis im Log steht: Das
+                # Zufallspasswort muss den Betreiber einmalig erreichen. Als
+                # JSON-Zeile wie alles andere, siehe Restrisiko im Schutzkonzept.
+                log_event("user.bootstrap", level=logging.WARNING, username="admin",
+                          generated_password=password)
         conn.commit()
     finally:
         conn.close()
@@ -250,7 +282,7 @@ Admin = Annotated[Principal, Depends(require("admin"))]
 # ─── Schemas (Ein- und Ausgabe) ────────────────────────────────────────────────
 class LoginIn(BaseModel):
     username: str = Field(max_length=64)
-    password: str = Field(max_length=128)
+    password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
 
 class LoginOut(BaseModel):
@@ -309,7 +341,7 @@ class ApiTokenCreated(ApiTokenInfo):
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
     role: Role = Role.viewer
 
 
@@ -407,15 +439,24 @@ async def access_log(request: Request, call_next):
     )
     return response
 
+
 @app.get("/health", tags=["System"])
-def health(db: DB) -> dict:
+def health() -> dict:
     """Health Check: prüft, dass die Datenbank erreichbar und das Schema da ist.
 
     Liefert 200 mit status 'healthy' oder 503 mit status 'unhealthy', damit
     Orchestrierung (Docker, Kubernetes) und das Health-Skript den Zustand
-    maschinell unterscheiden können."""
+    maschinell unterscheiden können.
+
+    Die Verbindung wird bewusst hier geöffnet und nicht über Depends(get_db):
+    Ist die Datenbank gar nicht erreichbar, scheitert schon connect(), und das
+    muss im selben try landen wie ein fehlendes Schema."""
     try:
-        db.execute("SELECT 1 FROM users LIMIT 1")
+        conn = connect()
+        try:
+            conn.execute("SELECT 1 FROM users LIMIT 1")
+        finally:
+            conn.close()
     except sqlite3.Error as exc:
         log_event("health.unhealthy", level=logging.ERROR, reason=str(exc))
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,

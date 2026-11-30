@@ -1,0 +1,7 @@
+# Einzelne, geprüfte Funde aus der Git-Historie (Format: Commit:Datei:Regel:Zeile).
+# Anders als ein Pfad in der Allowlist nimmt ein Fingerprint genau einen Fund aus.
+#
+# Beispielpasswort "erika-passwort-123" im curl-Beispiel der früheren web/readme.md.
+# Die Datei gibt es nicht mehr, der Commit bleibt aber in der Historie, die die CI
+# vollständig scannt. Kein echtes Secret, derselbe Wert steht in web/testapi.py.
+9c7de92a169c98893c13d51f3a34d804f9a69002:web/readme.md:generic-api-key:99

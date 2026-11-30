@@ -5,11 +5,11 @@ Ein Positivtest zeigt, dass ein Werkzeug ein echtes Problem erkennt und der Lauf
 - `insecure_demo.py` enthält Secrets im Klartext, Shell-Injection und `eval`.
 - `type_error_demo.py` enthält Typfehler.
 
-Dieser Code gehört nicht zur Anwendung. Er ist vom regulären SAST-Lauf (`exclude_dirs` in `pyproject.toml`) und vom regulären Secret-Scan (Allowlist in `.gitleaks.toml`) ausgenommen. Nur die Positivtests prüfen ihn gezielt.
+Dieser Code gehört nicht zur Anwendung. Er ist vom regulären SAST-Lauf (`exclude_dirs` in `pyproject.toml`) und vom regulären Secret-Scan (Allowlist in `.gitleaks.toml`) ausgenommen. Die Allowlist enthält nur Pfade und Beispielwerte, die es im Repository gibt. Ein einzelner Altfund aus der Git-Historie steht mit seinem Fingerprint in `.gitleaksignore`. Nur die Positivtests prüfen ihn gezielt.
 
 ## Automatisierung in der CI
 
-`.github/workflows/ci.yml` läuft bei jedem Push auf `main`/`develop` und bei jedem Pull Request. Jeder Fund lässt den Job fehlschlagen:
+`.github/workflows/ci.yml` läuft bei jedem Push auf `main`/`develop` und bei jedem Pull Request. Auf `main` ruft `build-deploy.yml` den Workflow auf, bevor das Image veröffentlicht wird. Jeder Fund lässt den Job fehlschlagen:
 
 | Schritt | Werkzeug | Befehl |
 |---|---|---|
