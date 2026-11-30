@@ -1,4 +1,6 @@
 """Tests der Notizen-API. Ausführen mit:  pytest -q"""
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -39,6 +41,51 @@ def h(client):
 def user_id(client, h, name):
     users = client.get("/admin/users", headers=h["admin"]).json()
     return next(u["id"] for u in users if u["username"] == name)
+
+
+def test_health_ok(client):
+    assert client.get("/health").json()["status"] == "healthy"
+
+
+def test_health_503_wenn_schema_fehlt(client):
+    conn = api.connect()
+    conn.execute("DROP TABLE users")
+    conn.commit()
+    conn.close()
+    r = client.get("/health")
+    assert r.status_code == 503
+    assert r.json() == {"detail": {"status": "unhealthy"}}
+
+
+def test_health_503_wenn_db_nicht_erreichbar(client, tmp_path, monkeypatch):
+    # Schon connect() scheitert: Das Verzeichnis der DB-Datei existiert nicht.
+    monkeypatch.setattr(api, "DB_PATH", str(tmp_path / "gibt-es-nicht" / "test.db"))
+    r = client.get("/health")
+    assert r.status_code == 503
+    assert r.json() == {"detail": {"status": "unhealthy"}}
+
+
+@pytest.mark.parametrize("password", ["a", "x" * 11, "x" * 129])
+def test_start_bricht_bei_unzulaessigem_admin_passwort_ab(tmp_path, monkeypatch, password):
+    db = tmp_path / "test.db"
+    monkeypatch.setattr(api, "DB_PATH", str(db))
+    monkeypatch.setenv("ADMIN_PASSWORD", password)
+    with pytest.raises(api.ConfigError):
+        with TestClient(api.app):
+            pass
+    assert not db.exists()  # abgebrochen, bevor ein Konto angelegt wurde
+
+
+def test_bootstrap_passwort_kommt_als_json_logzeile(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(api, "DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    # Handler neu anlegen, damit er auf das von pytest umgeleitete STDOUT zeigt.
+    api.configure_logging()
+    with TestClient(api.app) as c:
+        out = capsys.readouterr().out
+        events = [json.loads(line) for line in out.splitlines()]  # jede Zeile ist JSON
+        bootstrap = next(e for e in events if e.get("event") == "user.bootstrap")
+        login(c, "admin", bootstrap["generated_password"])
 
 
 def test_ohne_token_gibt_401(client):
