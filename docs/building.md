@@ -50,7 +50,9 @@ Das Skript taggt das Image mit dem kurzen Git-Commit, damit die Herkunft nachvol
 
 ## Zusätzlich: automatisches Veröffentlichen bei Merge (keine Vertiefung)
 
-Der Workflow `.github/workflows/build-deploy.yml` startet bei jedem Push oder Merge nach `main`, unserem Deployment-Branch. Er
+Der Workflow `.github/workflows/build-deploy.yml` startet bei jedem Push oder Merge nach `main`, unserem Deployment-Branch. Zuerst ruft er als Job `ci` den kompletten CI-Workflow auf (`ci.yml`: Tests, mypy, bandit, pip-audit, gitleaks und `./build.sh --smoke`). Der Job `build-and-push` hängt per `needs: ci` dahinter. Schlägt ein CI-Job fehl, wird nichts veröffentlicht. Bei Pull Requests läuft nur die CI: Das Image wird gebaut und gestartet, aber nicht gepusht.
+
+Ist die CI grün, startet `build-and-push`. Der Job
 
 1. meldet sich mit dem automatisch bereitgestellten `GITHUB_TOKEN` an der GitHub Container Registry (GHCR) an,
 2. bestimmt die Tags (kurzer Commit-SHA sowie `latest` auf dem Default-Branch),
@@ -72,7 +74,7 @@ Alle verwendeten Actions sind mit Commit-SHA gepinnt, der Kommentar dahinter nen
 Für Feld 1 muss die Präsentation ein erfolgreiches Build und eine erfolgreiche Ausführung zeigen. Dafür gibt es zwei Wege:
 
 - **Lokal:** `./build.sh --smoke` baut das Image und zeigt, dass `/health` antwortet.
-- **Automatisiert:** Ein Merge nach `main` lässt den Workflow `Build & Publish` grün durchlaufen. Danach folgen `docker run … ghcr.io/someoneingermany/securitybydesign-ws26:latest` und ein Aufruf von `/health` oder `/docs`.
+- **Automatisiert:** Ein Merge nach `main` lässt den Workflow `Build & Publish` grün durchlaufen, erst die CI-Jobs, dann die Veröffentlichung. Danach folgen `docker run … ghcr.io/someoneingermany/securitybydesign-ws26:latest` und ein Aufruf von `/health` oder `/docs`.
 
 ## Nachweise (Pfade)
 
@@ -80,7 +82,8 @@ Für Feld 1 muss die Präsentation ein erfolgreiches Build und eine erfolgreiche
 - `Dockerfile`: Definition des Artefakts
 - `.dockerignore`: hält Caches, Secrets und Demo-Code aus dem Build-Kontext
 - `build.sh`: Build-Skript mit Smoke-Test
-- `.github/workflows/build-deploy.yml`: baut und veröffentlicht automatisch nach GHCR
+- `.github/workflows/build-deploy.yml`: baut und veröffentlicht automatisch nach GHCR, nur nach erfolgreicher CI
+- `.github/workflows/ci.yml`, Job `image-smoke-test`: baut und startet das Image bei jedem Pull Request
 - der CI-Lauf des Workflows `Build & Publish` und, nach dem ersten erfolgreichen Push, das Paket unter „Packages“ im Repository
 
 ## Risiko-Einordnung

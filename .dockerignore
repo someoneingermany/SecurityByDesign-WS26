@@ -9,8 +9,6 @@ __pycache__/
 notes.db
 security_examples/
 docs/
-tests/
-test_api.py
 testapi.py
 *.md
 sbom*.json
