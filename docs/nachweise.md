@@ -90,8 +90,8 @@ Begründungen und Restrisiken stehen im [Schutzkonzept](../SCHUTZKONZEPT.md).
 
 **Kriterium 4: Automatische Updates, auch auf Knopfdruck**
 
-- **Umsetzung:** Dependabot für pip, Docker und GitHub Actions. Jeder PR durchläuft die CI samt Image-Build und Smoke-Test. Versionssprünge des Python-Images nimmt eine `ignore`-Regel aus, die Begründung steht in der Datei.
-- **Dateien:** `.github/dependabot.yml`, `.github/workflows/ci.yml` (Job `image-smoke-test`)
+- **Umsetzung:** Dependabot für pip, Docker und GitHub Actions. Jeder PR durchläuft die CI samt Image-Build und Smoke-Test. Patch- und Minor-Updates werden nach grünen Pflicht-Checks automatisch gemergt, Major-Updates von Hand. Versionssprünge des Python-Images nimmt eine `ignore`-Regel aus, die Begründung steht in der Datei.
+- **Dateien:** `.github/dependabot.yml`, `.github/workflows/dependabot-automerge.yml`, `.github/workflows/ci.yml` (Job `image-smoke-test`)
 - **Prüfen:** Tab *Pull requests*, Autor `dependabot`
 
 **Zusätzlich für die Vertiefung**
