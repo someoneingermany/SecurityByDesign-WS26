@@ -62,21 +62,25 @@ pip-audit --strict --require-hashes --disable-pip -r requirements.txt   # erwart
 ## 4. Automatisierte Updates (Dependabot)
 
 **Konfiguration:** `.github/dependabot.yml` (Folie 169):
-- `pip` für `/` und `/web`: erkennt die pip-compile-Dateien und erzeugt die Lock-Dateien inklusive Hashes neu.
+- `pip` für `/web`: erkennt die pip-compile-Dateien und erzeugt beide Lock-Dateien inklusive Hashes neu.
 - `docker`: aktualisiert Tag und Digest des Basis-Images.
 - `github-actions`: aktualisiert die Commit-SHAs.
 
-**Abweichung vom Standard:** zwei `pip`-Einträge, weil die Lock-Dateien an zwei Orten liegen.
+**Abweichung vom Standard:** Es gibt nur einen `pip`-Eintrag, obwohl die Lock-Dateien an zwei Orten liegen. `web/requirements-dev.in` bindet die Laufzeit-Abhängigkeiten über `-r ../requirements.in` ein. Von `/web` aus hebt Dependabot deshalb `requirements.txt` und `web/requirements-dev.txt` gemeinsam an, wie beim fastapi-Update (PR #11). Ein früherer zweiter Eintrag für `/` schlug wiederholt fehl: Er erfasste auch `web/requirements-dev.in`, rechnete mit Python 3.10 statt 3.12 und konnte die Datei nicht auflösen. Sein einziger PR (#10) hob nur `requirements.txt` an, die CI lehnte ihn ab.
 
 **Was ein Update-PR durchläuft:** Tests, mypy, bandit, pip-audit, gitleaks und den Job `image-smoke-test`, der das Image mit `./build.sh --smoke` baut und startet. Wichtig ist das vor allem bei Updates des Basis-Images. Die übrigen Jobs testen mit dem Python aus `setup-python` und würden ein kaputtes Dockerfile nicht bemerken.
 
 **Umgang mit den PRs:**
-- Patch- und Minor-Updates sowie neue Digests werden gemergt, sobald die CI grün ist.
-- Major-Updates von Actions werden nach einem Blick in die Release Notes gemergt (geänderte Eingaben, neue Node-Version).
+- Patch- und Minor-Updates mergt GitHub automatisch, sobald die Pflicht-Checks grün sind. Der Workflow `dependabot-automerge.yml` schaltet dafür am PR den Auto-Merge ein, mehr tut er nicht.
+- Major-Updates bleiben offen und werden nach einem Blick in die Release Notes von Hand gemergt (geänderte Eingaben, neue Node-Version). Dasselbe gilt für jeden PR, den Dependabot nicht als Patch- oder Minor-Update einstuft.
 - Versionssprünge des Python-Images (etwa 3.12 → 3.15) lehnen wir per `ignore`-Regel ab. Die Python-Version steht an drei Stellen, die zusammenpassen müssen: im `Dockerfile`, in `ci.yml` (`python-version`) und in den Lock-Dateien, die `pip-compile` unter 3.12 erzeugt hat. Den Wechsel machen wir von Hand in einem gemeinsamen PR.
+
+**Voraussetzungen für den Auto-Merge:** In den Repository-Einstellungen ist *Allow auto-merge* aktiv, und die Branch Protection auf `main` verlangt die Checks `test-and-analyze`, `image-smoke-test` und `secret-scanning`. Ohne Pflicht-Checks hätte der Auto-Merge nichts, worauf er wartet.
+
+**Restrisiko des Auto-Merge:** Ein automatisch gemergtes Update hat kein Mensch gelesen. Davor stehen nur die CI und das Hash-Pinning. Bei Paketen mit Version 0.x wie fastapi kann außerdem schon ein Minor-Update inkompatibel sein. Und weil der Merge mit dem `GITHUB_TOKEN` geschieht, startet er `Build & Publish` nicht: Ein automatisch gemergtes Update steckt erst im nächsten veröffentlichten Image, also nach dem nächsten regulären Push oder einem manuellen Start des Workflows.
 
 **Veröffentlichung nur nach CI:** `build-deploy.yml` ruft `ci.yml` als Job auf, `build-and-push` hängt per `needs` dahinter. Ein Update, das die CI bricht, erreicht GHCR nicht.
 
 **On-demand auslösen:** *Insights → Dependency graph → Dependabot* → *Check for updates*. Zusätzlich in *Settings → Code security* die *Dependabot security updates* aktivieren.
 
-**Nachweis:** Tab *Pull requests*, Autor `dependabot`.
+**Nachweis:** Tab *Pull requests*, Autor `dependabot`. Gemergt sind #4, #6 bis #9, #11 und #13, begründet abgelehnt #5 (Python 3.15) und #10 (widersprüchliche Lock-Dateien).
