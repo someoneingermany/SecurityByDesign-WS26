@@ -395,9 +395,12 @@ def user_out(row: sqlite3.Row) -> UserOut:
 
 
 # ─── App ───────────────────────────────────────────────────────────────────────
+
+configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
     init_db()
     log_event("service.start", db=DB_PATH)
     yield
