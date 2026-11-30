@@ -52,11 +52,11 @@ Details, Nachweise und lokale Reproduktion: [docs/supply-chain.md](docs/supply-c
 | 1 Pinning (Pflicht) | Python-Pakete mit `==` und SHA-256-Hash, Basis-Image mit Tag und Digest, Actions mit Commit-SHA | pip-tools |
 | 2 SBOM | CycloneDX-SBOM aus dem veröffentlichten Image, als Workflow-Artefakt | Syft |
 | 3 Schwachstellen-Scan | Alle Python-Abhängigkeiten bei Push, PR und wöchentlich | pip-audit |
-| 4 Updates on-demand | PRs für Python, Docker und Actions, wöchentlich und auf Knopfdruck. Jeder PR baut und startet das Image. Versionssprünge des Python-Images nimmt eine begründete `ignore`-Regel aus | Dependabot |
+| 4 Updates on-demand | PRs für Python, Docker und Actions, wöchentlich und auf Knopfdruck. Jeder PR baut und startet das Image. Patch- und Minor-Updates werden nach grüner CI automatisch gemergt, Major-Updates von Hand. Versionssprünge des Python-Images nimmt eine begründete `ignore`-Regel aus | Dependabot |
 | Zusatz: Veröffentlichung nur nach CI | `build-and-push` hängt per `needs` hinter allen CI-Jobs | GitHub Actions |
 
 - **Mitigiert:** Ausgetauschte Pakete, Images oder Actions brechen den Build ab. Bekannte CVEs fallen auf. Scheitert in der CI ein Test, ein Scan oder der Smoke-Test, wird kein Image veröffentlicht. Schon bei der Einführung fand pip-audit echte Lücken in `anyio` und `idna`, beide sind behoben.
-- **Verbleibend:** Das Image ist nicht signiert. Debian-Pakete im Image werden nicht auf CVEs gescannt. Eine Backdoor in einer bereits gepinnten Version erkennt kein Hash. Der GitHub-Runner (`ubuntu-latest`) und die Patch-Version von Python in der CI lassen sich nicht per Prüfsumme festlegen.
+- **Verbleibend:** Das Image ist nicht signiert. Debian-Pakete im Image werden nicht auf CVEs gescannt. Eine Backdoor in einer bereits gepinnten Version erkennt kein Hash. Automatisch gemergte Updates liest kein Mensch, davor steht nur die CI. Der GitHub-Runner (`ubuntu-latest`) und die Patch-Version von Python in der CI lassen sich nicht per Prüfsumme festlegen.
 
 ## Feld 4 – Logging & Betrieb
 
