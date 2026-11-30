@@ -4,9 +4,9 @@
 
 ## Was getestet wird
 
-`web/testapi.py` enthält 11 Tests. Sie starten die echte App mit einer frischen SQLite-Datei und schicken HTTP-Requests über den FastAPI-`TestClient`. Geprüft werden Authentifizierung, Sichtbarkeit privater Notizen, Rollenrechte, Eigentümerprüfung, Suche mit Platzhaltern, Token-Scopes und -Widerruf, Herabstufung, Deaktivierung und der Schutz des letzten Admins.
+`web/testapi.py` enthält 18 Tests. Sie starten die echte App mit einer frischen SQLite-Datei und schicken HTTP-Requests über den FastAPI-`TestClient`. Geprüft werden der Health-Check (auch bei fehlendem Schema und nicht erreichbarer Datenbank), der Startabbruch bei unzulässigem `ADMIN_PASSWORD`, das JSON-Format der Logzeilen beim Start, Authentifizierung, Sichtbarkeit privater Notizen, Rollenrechte, Eigentümerprüfung, Suche mit Platzhaltern, Token-Scopes und -Widerruf, Herabstufung, Deaktivierung und der Schutz des letzten Admins.
 
-**Automatisierung:** `.github/workflows/ci.yml`, Schritt „Tests (pytest)“, bei jedem Push auf `main`/`develop` und bei jedem Pull Request.
+**Automatisierung:** `.github/workflows/ci.yml`, Schritt „Tests (pytest)“, bei jedem Push auf `main`/`develop` und bei jedem Pull Request. Auf `main` läuft die CI als Teil von `build-deploy.yml`, die Veröffentlichung wartet auf sie.
 
 ## Nachweis: Tests scheitern bei fehlerhaften Änderungen
 
@@ -37,6 +37,6 @@ Alle 6 Fehler erkannt: Die Tests scheitern bei jeder dieser fehlerhaften Änderu
 
 ```bash
 pip install --require-hashes -r web/requirements-dev.txt
-pytest                              # 11 Tests, erwartet: alle grün
+pytest                              # 18 Tests, erwartet: alle grün
 python scripts/mutation_demo.py     # erwartet: "Alle 6 Fehler erkannt", Exit 0
 ```
