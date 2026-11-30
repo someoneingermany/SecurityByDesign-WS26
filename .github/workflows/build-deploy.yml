@@ -2,7 +2,10 @@ name: Build & Publish
 
 # Feld 1 (Building, Zusatz, nicht als Vertiefung gewertet): Ein Merge in den
 # Deploy-Branch (main) baut das Container-Image automatisiert und veröffentlicht
-# es in der GitHub Container Registry (GHCR).
+# es in der GitHub Container Registry (GHCR), aber erst NACH erfolgreicher CI:
+# Der Job "ci" ruft ci.yml auf (Tests, mypy, bandit, pip-audit, gitleaks,
+# Image-Smoke-Test), "build-and-push" hängt per needs dahinter. Schlägt einer
+# der CI-Jobs fehl, wird nichts veröffentlicht.
 # Feld 3 (SBOM): Zu jedem veröffentlichten Image entsteht automatisch eine SBOM.
 # Das veröffentlichte Image lässt sich direkt starten:
 #   docker run -e ADMIN_PASSWORD=... ghcr.io/someoneingermany/securitybydesign-ws26:latest
@@ -14,11 +17,17 @@ on:
 
 permissions:
   contents: read
-  packages: write # zum Push in GHCR
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build-and-push:
+    needs: ci
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # zum Push in GHCR, nur dieser Job
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
@@ -48,7 +57,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-      
+
       - name: SBOM des veröffentlichten Images erzeugen (Syft, CycloneDX)
         # Feld 3: Zutatenliste aller Pakete im Image, inklusive der Debian-Pakete
         # des Basis-Images. Abrufbar als Artefakt am jeweiligen Workflow-Lauf.
